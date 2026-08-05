@@ -1,0 +1,6 @@
+# The shared token is a secret. docker-compose.yml expects it here; it must
+# never be committed. Generate with: openssl rand -hex 32 > ./sync_token
+sync_token
+*.db
+*.db-wal
+*.db-shm

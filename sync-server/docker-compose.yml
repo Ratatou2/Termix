@@ -1,0 +1,56 @@
+services:
+  termix-sync:
+    build: .
+    image: termix-sync:local
+    container_name: termix-sync
+    restart: unless-stopped
+
+    ports:
+      # Bound to loopback by default. Expose it to your devices through
+      # Tailscale/WireGuard or a reverse proxy that terminates TLS, rather than
+      # opening this port to the internet -- the shared token is the only thing
+      # standing between a caller and your sealed vault.
+      - "127.0.0.1:30443:3000"
+
+    volumes:
+      - termix-sync-data:/data
+
+    environment:
+      PORT: "3000"
+      DATA_DIR: /data
+      SYNC_TOKEN_FILE: /run/secrets/sync_token
+      # Keep deletions forever. See config.mjs for why pruning is risky.
+      TOMBSTONE_RETENTION_DAYS: "0"
+
+    secrets:
+      - sync_token
+
+    # The container writes only to /data (the volume) and /tmp (tmpfs), so the
+    # rest of the filesystem can be sealed. None of these hardening options are
+    # possible for the full Termix backend, which downloads binaries at runtime
+    # and starts nginx.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+    mem_limit: 128m
+    pids_limit: 128
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+secrets:
+  sync_token:
+    # Create it once with:  openssl rand -hex 32 > ./sync_token
+    file: ./sync_token
+
+volumes:
+  termix-sync-data:
+    driver: local
